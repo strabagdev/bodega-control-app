@@ -13,6 +13,8 @@ type PublicStatusResponse = {
   error?: string;
 };
 
+type SetupAuthMode = "associate-existing" | "create-new";
+
 export default function SetupPlatformPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -26,12 +28,13 @@ export default function SetupPlatformPage() {
   const [setupKey, setSetupKey] = useState("");
   const [platformName, setPlatformName] = useState("");
   const [platformSlug, setPlatformSlug] = useState("");
+  const [authMode, setAuthMode] = useState<SetupAuthMode>("associate-existing");
 
   const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);
   const checks: string[] = [];
   if (!normalizedEmail) checks.push("Email requerido");
-  if (password.length < 8) checks.push("Contraseña mínimo 8 caracteres");
-  if (confirmPassword !== password) checks.push("Confirmación de contraseña no coincide");
+  if (authMode === "create-new" && password.length < 8) checks.push("Contraseña mínimo 8 caracteres");
+  if (authMode === "create-new" && confirmPassword !== password) checks.push("Confirmación de contraseña no coincide");
   if (!setupKey.trim()) checks.push("Clave de setup requerida");
   if (!platformName.trim()) checks.push("Nombre de plataforma requerido");
   const canSubmit = checks.length === 0;
@@ -73,15 +76,21 @@ export default function SetupPlatformPage() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        authMode,
         email: normalizedEmail,
-        password,
+        password: authMode === "create-new" ? password : "",
         setupKey: setupKey.trim(),
         platformName: platformName.trim(),
         platformSlug: platformSlug.trim(),
       }),
     });
 
-    const json = (await res.json().catch(() => ({}))) as { error?: string; email?: string; platform?: { name?: string } };
+    const json = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      email?: string;
+      auth_mode?: SetupAuthMode;
+      platform?: { name?: string };
+    };
     if (!res.ok) {
       setError(json.error || "No se pudo crear la plataforma inicial.");
       setBusy(false);
@@ -89,7 +98,13 @@ export default function SetupPlatformPage() {
     }
 
     setOk(
-      `Plataforma creada: ${json.platform?.name || platformName.trim()}. Super admin listo para iniciar sesión con ${json.email || normalizedEmail}.`
+      json.auth_mode === "associate-existing"
+        ? `Plataforma creada: ${json.platform?.name || platformName.trim()}. Super admin asociado con ${
+            json.email || normalizedEmail
+          }. La contraseña del usuario existente no fue modificada.`
+        : `Plataforma creada: ${json.platform?.name || platformName.trim()}. Super admin listo para iniciar sesión con ${
+            json.email || normalizedEmail
+          }.`
     );
     setBusy(false);
     setTimeout(() => router.replace("/login"), 1000);
@@ -125,6 +140,39 @@ export default function SetupPlatformPage() {
         </p>
 
         <div className="mt-7 grid gap-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Modo de acceso</div>
+            <div className="mt-2 grid gap-3 md:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setAuthMode("associate-existing")}
+                disabled={busy}
+                className={`rounded-[20px] border px-4 py-4 text-left ${
+                  authMode === "associate-existing"
+                    ? "border-[var(--foreground)] bg-white"
+                    : "border-[var(--border)] bg-white/70"
+                }`}
+              >
+                <div className="text-sm font-semibold">Asociar usuario existente</div>
+                <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                  Reutiliza un email que ya existe en el Auth central. No pide contraseña en este setup.
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode("create-new")}
+                disabled={busy}
+                className={`rounded-[20px] border px-4 py-4 text-left ${
+                  authMode === "create-new" ? "border-[var(--foreground)] bg-white" : "border-[var(--border)] bg-white/70"
+                }`}
+              >
+                <div className="text-sm font-semibold">Crear usuario nuevo</div>
+                <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                  Da de alta un usuario nuevo en Supabase Auth y asígnalo como primer super admin.
+                </div>
+              </button>
+            </div>
+          </div>
           <div>
             <label htmlFor="platformName" className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">
               Nombre de plataforma
@@ -179,32 +227,41 @@ export default function SetupPlatformPage() {
               disabled={busy}
             />
           </div>
-          <div>
-            <label htmlFor="password" className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">
-              Contraseña
-            </label>
-            <input
-              id="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              type="password"
-              className="mt-2 min-h-12 w-full rounded-[18px] border border-[var(--border)] bg-white px-4 text-sm"
-              disabled={busy}
-            />
-          </div>
-          <div>
-            <label htmlFor="confirmPassword" className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">
-              Confirmar contraseña
-            </label>
-            <input
-              id="confirmPassword"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              type="password"
-              className="mt-2 min-h-12 w-full rounded-[18px] border border-[var(--border)] bg-white px-4 text-sm"
-              disabled={busy}
-            />
-          </div>
+          {authMode === "create-new" ? (
+            <>
+              <div>
+                <label htmlFor="password" className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Contraseña
+                </label>
+                <input
+                  id="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  type="password"
+                  className="mt-2 min-h-12 w-full rounded-[18px] border border-[var(--border)] bg-white px-4 text-sm"
+                  disabled={busy}
+                />
+              </div>
+              <div>
+                <label htmlFor="confirmPassword" className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">
+                  Confirmar contraseña
+                </label>
+                <input
+                  id="confirmPassword"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  type="password"
+                  className="mt-2 min-h-12 w-full rounded-[18px] border border-[var(--border)] bg-white px-4 text-sm"
+                  disabled={busy}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="md:col-span-2 rounded-[20px] border border-[var(--border)] bg-white/70 px-4 py-4 text-sm leading-6 text-[var(--muted)]">
+              Se asociará un usuario ya existente en el Auth central. Si luego no recuerdas su contraseña, puedes entrar
+              por magic link o recuperación.
+            </div>
+          )}
         </div>
 
         {error ? <p className="mt-5 text-sm leading-6 text-[var(--danger)]">{error}</p> : null}

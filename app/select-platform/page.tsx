@@ -115,6 +115,11 @@ export default function SelectPlatformPage() {
     router.replace("/dashboard");
   }
 
+  async function signOut() {
+    await supabaseAuth.auth.signOut();
+    router.replace("/login");
+  }
+
   if (missingEnvMessage) {
     return (
       <main className="flex min-h-screen items-center justify-center px-4 py-6">
@@ -152,15 +157,24 @@ export default function SelectPlatformPage() {
               <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
                 Iniciaste sesión correctamente, pero todavía no estás asignado a ninguna plataforma.
               </p>
-              {canCreatePlatforms || !hasPlatforms ? (
+              <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
-                  onClick={() => router.replace("/setup-platform")}
-                  className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[linear-gradient(180deg,var(--accent),var(--accent-strong))] px-5 text-sm font-semibold text-white"
+                  onClick={signOut}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-white px-5 text-sm font-medium text-[var(--foreground)]"
                 >
-                  Ir al setup inicial
+                  Cerrar sesión
                 </button>
-              ) : null}
+                {canCreatePlatforms || !hasPlatforms ? (
+                  <button
+                    type="button"
+                    onClick={() => router.replace("/setup-platform")}
+                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-[linear-gradient(180deg,var(--accent),var(--accent-strong))] px-5 text-sm font-semibold text-white"
+                  >
+                    Ir al setup inicial
+                  </button>
+                ) : null}
+              </div>
             </div>
           ) : (
             <div className="mt-6 grid gap-4 md:grid-cols-2">

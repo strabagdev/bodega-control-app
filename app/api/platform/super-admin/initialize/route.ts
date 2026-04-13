@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPlatformSetupKey } from "@/lib/env";
-import { createSupabaseAdminClient } from "@/lib/server/authAdmin";
+import { createSupabaseAdminClient, findAuthUserIdByEmail } from "@/lib/server/authAdmin";
 import { createDataServerClient } from "@/lib/supabase/dataServer";
 
 function slugify(value: string) {
@@ -17,6 +17,7 @@ function slugify(value: string) {
 export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as {
+      authMode?: unknown;
       email?: unknown;
       password?: unknown;
       setupKey?: unknown;
@@ -24,6 +25,10 @@ export async function POST(req: Request) {
       platformSlug?: unknown;
     };
 
+    const authMode =
+      body.authMode === "associate-existing" || body.authMode === "create-new"
+        ? body.authMode
+        : "associate-existing";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";
     const setupKey = typeof body.setupKey === "string" ? body.setupKey.trim() : "";
@@ -31,8 +36,8 @@ export async function POST(req: Request) {
     const platformSlugSource = typeof body.platformSlug === "string" ? body.platformSlug.trim() : "";
     const platformSlug = slugify(platformSlugSource || platformName);
 
-    if (!email || !password || password.length < 8 || !platformName || !platformSlug) {
-      return NextResponse.json({ error: "Completa email, contraseña y nombre de plataforma." }, { status: 400 });
+    if (!email || !platformName || !platformSlug) {
+      return NextResponse.json({ error: "Completa email y nombre de plataforma." }, { status: 400 });
     }
 
     const expectedSetupKey = getPlatformSetupKey();
@@ -51,21 +56,46 @@ export async function POST(req: Request) {
     }
 
     const admin = createSupabaseAdminClient();
-    const createUserResult = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: "Platform Super Admin" },
-    });
+    let userId = await findAuthUserIdByEmail(email);
 
-    if (createUserResult.error || !createUserResult.data.user?.id) {
-      return NextResponse.json(
-        { error: createUserResult.error?.message || "No se pudo crear el super admin inicial." },
-        { status: 400 }
-      );
+    if (authMode === "associate-existing") {
+      if (!userId) {
+        return NextResponse.json(
+          { error: "Ese email no existe todavía en Auth. Usa la opción de crear usuario nuevo si quieres darlo de alta." },
+          { status: 400 }
+        );
+      }
     }
 
-    const userId = createUserResult.data.user.id;
+    if (authMode === "create-new") {
+      if (userId) {
+        return NextResponse.json(
+          { error: "Ese email ya existe en Auth. Usa la opción de asociar usuario existente." },
+          { status: 400 }
+        );
+      }
+      if (!password || password.length < 8) {
+        return NextResponse.json(
+          { error: "Para crear un usuario nuevo, debes ingresar una contraseña de al menos 8 caracteres." },
+          { status: 400 }
+        );
+      }
+      const createUserResult = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: "Platform Super Admin" },
+      });
+
+      if (createUserResult.error || !createUserResult.data.user?.id) {
+        return NextResponse.json(
+          { error: createUserResult.error?.message || "No se pudo crear el super admin inicial." },
+          { status: 400 }
+        );
+      }
+
+      userId = createUserResult.data.user.id;
+    }
     const now = new Date().toISOString();
 
     const profileUpsert = await db.from("profiles").upsert(
@@ -122,6 +152,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       email,
+      auth_mode: authMode,
       platform: {
         id: platformInsert.data.id,
         name: platformInsert.data.name,

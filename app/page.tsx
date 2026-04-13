@@ -99,11 +99,6 @@ export default function HomePage() {
         return;
       }
 
-      if (bootstrapJson.access?.active_membership?.role === "super_admin") {
-        router.replace("/super-admin");
-        return;
-      }
-
       if (bootstrapJson.access?.active_membership) {
         router.replace("/dashboard");
         return;

@@ -81,6 +81,8 @@ Prioridad práctica:
 Ejecuta [`supabase/001_profiles.sql`](/home/dannysilver/dev2026/base-next-supa-auth-app/supabase/001_profiles.sql) en tu proyecto Supabase.
 Luego ejecuta [`supabase/002_platform_kernel.sql`](/home/dannysilver/dev2026/base-next-supa-auth-app/supabase/002_platform_kernel.sql).
 
+Si ya habías corrido una versión anterior de estos SQL con Auth central separado, ejecuta también `supabase/003_decouple_auth_foreign_keys.sql`.
+
 Eso crea:
 
 - `profiles`

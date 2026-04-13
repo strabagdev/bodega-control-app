@@ -30,7 +30,6 @@ type MeResponse = {
 const navItems = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/profile", label: "Perfil" },
-  { href: "/select-platform", label: "Plataformas" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

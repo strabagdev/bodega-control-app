@@ -4,7 +4,7 @@ create table if not exists public.platform_settings (
   support_email text,
   auth_provider text not null default 'supabase',
   initialized_at timestamptz,
-  initialized_by uuid references auth.users(id) on delete set null,
+  initialized_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now()),
   check (id = true)
