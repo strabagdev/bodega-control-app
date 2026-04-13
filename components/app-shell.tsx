@@ -21,16 +21,17 @@ type MeResponse = {
       platform_name: string;
       role: "super_admin" | "platform_admin" | "platform_user";
     } | null;
+    active_project?: {
+      id: string;
+      name: string;
+      slug: string;
+    } | null;
+    can_manage_projects?: boolean;
   };
   public_status?: {
     has_platforms: boolean;
   };
 };
-
-const navItems = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/profile", label: "Perfil" },
-];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -42,8 +43,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const [fullName, setFullName] = useState<string>("");
   const [activePlatformName, setActivePlatformName] = useState("");
+  const [activeProjectName, setActiveProjectName] = useState("");
   const [activeRole, setActiveRole] = useState<string>("");
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [canManageProjects, setCanManageProjects] = useState(false);
 
   useEffect(() => {
     if (missingEnvMessage) {
@@ -94,8 +97,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           setFullName(meJson.profile?.full_name || meJson.profile?.email || "");
           setActivePlatformName(meJson.access?.active_membership?.platform_name || "");
+          setActiveProjectName(meJson.access?.active_project?.name || "");
           setActiveRole(meJson.access?.active_membership?.role || "");
           setIsSuperAdmin(meJson.access?.active_membership?.role === "super_admin");
+          setCanManageProjects(Boolean(meJson.access?.can_manage_projects));
           setChecking(false);
         }
       } catch (error) {
@@ -153,7 +158,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav className="flex flex-wrap items-center gap-2">
-            {[...navItems, ...(isSuperAdmin ? [{ href: "/super-admin", label: "Super admin" }] : [])].map((item) => {
+            {(
+              isSuperAdmin
+                ? [
+                    { href: "/super-admin", label: "Super admin" },
+                    { href: "/profile", label: "Perfil" },
+                  ]
+                : [
+                    { href: "/dashboard", label: "Dashboard" },
+                    ...(canManageProjects ? [{ href: "/projects", label: "Proyectos" }] : []),
+                    { href: "/inventory", label: "Inventario" },
+                    { href: "/profile", label: "Perfil" },
+                  ]
+            ).map((item) => {
               const active = pathname === item.href;
               return (
                 <Link
@@ -174,7 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             <div className="rounded-full border border-[var(--border)] bg-white/75 px-4 py-2 text-sm text-[var(--muted)]">
               {activePlatformName
-                ? `${activePlatformName} · ${activeRole || "acceso"}`
+                ? `${activePlatformName}${activeProjectName ? ` · ${activeProjectName}` : ""} · ${activeRole || "acceso"}`
                 : fullName || "Usuario autenticado"}
             </div>
             <button

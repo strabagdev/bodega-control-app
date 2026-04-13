@@ -76,7 +76,7 @@ export default function SelectPlatformPage() {
         });
 
         if (setRes.ok) {
-          router.replace("/dashboard");
+          router.replace("/projects");
           return;
         }
       }
@@ -112,7 +112,7 @@ export default function SelectPlatformPage() {
       return;
     }
 
-    router.replace("/dashboard");
+    router.replace("/projects");
   }
 
   async function signOut() {

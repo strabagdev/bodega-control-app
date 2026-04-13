@@ -1,6 +1,6 @@
 # Base Next + Supabase Auth
 
-Plantilla reusable para futuros proyectos montados sobre `Next.js + Vercel + Supabase`.
+Plantilla reusable para futuros proyectos montados sobre `Next.js + Railway + Supabase Auth`.
 
 La intención es que esta base resuelva lo transversal:
 
@@ -83,6 +83,10 @@ Luego ejecuta [`supabase/002_platform_kernel.sql`](/home/dannysilver/dev2026/bas
 
 Si ya habías corrido una versión anterior de estos SQL con Auth central separado, ejecuta también `supabase/003_decouple_auth_foreign_keys.sql`.
 
+Para habilitar el primer módulo de inventario, ejecuta además `supabase/004_inventory.sql`.
+Luego ejecuta `supabase/005_projects.sql` para habilitar proyectos y mover el inventario al nivel correcto del negocio.
+Luego ejecuta `supabase/006_project_memberships.sql` para asignar usuarios a proyectos específicos.
+
 Eso crea:
 
 - `profiles`
@@ -90,18 +94,24 @@ Eso crea:
 - `platforms`
 - `platform_memberships`
 - `active_platform_id` en perfiles
+- `inventory_items`
+- `inventory_movements`
+- `projects`
+- `project_memberships`
+- `active_project_id` en perfiles
 
 ## Flujo recomendado para duplicar
 
 1. Duplicar este repo.
-2. Configurar variables en Vercel.
+2. Crear el proyecto en Railway y configurar variables de entorno.
 3. Ejecutar el SQL bootstrap en Supabase.
 4. Configurar en `Supabase Auth` las Redirect URLs:
    - `https://tu-dominio.com/auth/callback`
    - `https://tu-dominio.com/reset-password`
 5. Abrir `/setup-platform` y crear la plataforma inicial.
 6. Probar login, selección de plataforma y dashboard.
-7. Empezar a sumar tablas, rutas y pantallas del negocio.
+7. Crear o seleccionar un proyecto activo.
+8. Empezar a sumar tablas, rutas y pantallas del negocio.
 
 ## Desarrollo
 
@@ -110,12 +120,36 @@ npm install
 npm run dev
 ```
 
+## Deploy en Railway
+
+Esta base queda lista para Railway con:
+
+- `next build` en modo estándar de Next 16
+- `output: "standalone"` para empaquetado de despliegue
+- `GET /api/health` para healthcheck sencillo
+
+Variables recomendadas en Railway:
+
+- `NEXT_PUBLIC_SUPABASE_AUTH_URL`
+- `NEXT_PUBLIC_SUPABASE_AUTH_ANON_KEY`
+- `SUPABASE_AUTH_SERVICE_ROLE_KEY`
+- `SUPABASE_DATA_URL`
+- `SUPABASE_DATA_SERVICE_ROLE_KEY`
+- `SITE_URL`
+- `APP_URL`
+- `NEXT_PUBLIC_APP_URL`
+- `PLATFORM_SETUP_KEY`
+
+Healthcheck recomendado en Railway:
+
+- `/api/health`
+
 ## Notas de arquitectura
 
 - `lib/supabase/authClient.ts`: cliente auth para browser
 - `lib/supabase/dataServer.ts`: cliente server con service role
 - `lib/server/requireAuthUser.ts`: validación de bearer token
-- `lib/server/publicAppOrigin.ts`: helper de redirects útil en Vercel
+- `lib/server/publicAppOrigin.ts`: helper de redirects útil en Railway y otros proxies
 - `lib/server/platforms.ts`: memberships, bootstrap y plataforma activa
 - `lib/server/authAdmin.ts`: helpers admin sobre Supabase Auth
 

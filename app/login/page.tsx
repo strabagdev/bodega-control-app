@@ -7,7 +7,7 @@ import { MissingEnvNotice } from "@/components/missing-env-notice";
 import { getSupabasePublicEnvErrorMessage, hasSupabasePublicEnv } from "@/lib/env";
 import { supabaseAuth } from "@/lib/supabase/authClient";
 
-type BusyAction = "password" | "magic-link" | "google" | null;
+type BusyAction = "password" | null;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,7 +43,7 @@ export default function LoginPage() {
       <main className="flex min-h-screen items-center justify-center px-4 py-6">
         <MissingEnvNotice
           title="Login no disponible todavía"
-          message={`${missingEnvMessage} Crea tu .env.local o configura esas variables en Vercel para habilitar autenticación.`}
+          message={`${missingEnvMessage} Crea tu .env.local o configura esas variables en Railway para habilitar autenticación.`}
         />
       </main>
     );
@@ -76,56 +76,14 @@ export default function LoginPage() {
     }
   }
 
-  async function sendMagicLink() {
-    setMessage("");
-    if (!normalizedEmail) {
-      setMessage("Primero ingresa tu email.");
-      return;
-    }
-
-    setBusyAction("magic-link");
-    try {
-      const redirectTo = `${window.location.origin}/auth/callback`;
-      const { error } = await supabaseAuth.auth.signInWithOtp({
-        email: normalizedEmail,
-        options: { emailRedirectTo: redirectTo },
-      });
-
-      if (error) {
-        setMessage(error.message);
-        return;
-      }
-
-      setMessage("Te enviamos un magic link a tu correo.");
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function continueWithGoogle() {
-    setMessage("");
-    setBusyAction("google");
-    try {
-      const redirectTo = `${window.location.origin}/auth/callback`;
-      const { error } = await supabaseAuth.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
-
-      if (error) {
-        setMessage(error.message);
-      }
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-6">
       <div className="card-surface w-full max-w-md rounded-[28px] p-6 sm:p-8">
         <div className="text-[11px] uppercase tracking-[0.24em] text-[var(--muted)]">Acceso</div>
         <h1 className="mt-3 font-mono text-4xl leading-none tracking-[-0.06em]">Iniciar sesión</h1>
-        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Usa tu cuenta para entrar a la plataforma.</p>
+        <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
+          Usa tu email y contraseña para entrar a la plataforma.
+        </p>
 
         <form onSubmit={loginWithPassword} className="mt-7 space-y-4">
           <div>
@@ -166,26 +124,6 @@ export default function LoginPage() {
             {busyAction === "password" ? "Entrando..." : "Entrar"}
           </button>
         </form>
-
-        <div className="mt-4 grid gap-3">
-          <button
-            type="button"
-            onClick={sendMagicLink}
-            disabled={busyAction !== null}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[var(--border)] bg-white px-5 text-sm font-medium"
-          >
-            {busyAction === "magic-link" ? "Enviando..." : "Magic link"}
-          </button>
-
-          <button
-            type="button"
-            onClick={continueWithGoogle}
-            disabled={busyAction !== null}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[var(--border)] bg-white px-5 text-sm font-medium"
-          >
-            {busyAction === "google" ? "Abriendo..." : "Google"}
-          </button>
-        </div>
 
         <div className="mt-5 flex items-center justify-between text-sm text-[var(--muted)]">
           <Link href="/reset-password" className="hover:text-[var(--foreground)]">

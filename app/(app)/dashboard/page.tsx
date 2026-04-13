@@ -1,5 +1,6 @@
- "use client";
+"use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseAuth } from "@/lib/supabase/authClient";
@@ -9,7 +10,12 @@ type BootstrapResponse = {
     active_membership?: {
       platform_name: string;
       platform_slug: string;
-      role: string;
+      role: "super_admin" | "platform_admin" | "platform_user";
+    } | null;
+    active_project?: {
+      id: string;
+      name: string;
+      slug: string;
     } | null;
     memberships?: Array<{ membership_id: string }>;
   };
@@ -22,11 +28,26 @@ type BootstrapResponse = {
   };
 };
 
+type InventoryResponse = {
+  summary?: {
+    total_items: number;
+    total_units: number;
+    low_stock_items: number;
+    out_of_stock_items: number;
+  };
+};
+
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bootstrap, setBootstrap] = useState<BootstrapResponse | null>(null);
+  const [inventorySummary, setInventorySummary] = useState({
+    total_items: 0,
+    total_units: 0,
+    low_stock_items: 0,
+    out_of_stock_items: 0,
+  });
 
   useEffect(() => {
     void (async () => {
@@ -37,22 +58,38 @@ export default function DashboardPage() {
         return;
       }
 
-      const res = await fetch("/api/app/bootstrap", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = (await res.json().catch(() => ({}))) as BootstrapResponse & { error?: string };
-      if (!res.ok) {
-        setError(json.error || "No se pudo cargar el dashboard.");
+      const [bootstrapRes, inventoryRes] = await Promise.all([
+        fetch("/api/app/bootstrap", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch("/api/inventory", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
+
+      const bootstrapJson = (await bootstrapRes.json().catch(() => ({}))) as BootstrapResponse & { error?: string };
+      const inventoryJson = (await inventoryRes.json().catch(() => ({}))) as InventoryResponse & { error?: string };
+
+      if (!bootstrapRes.ok) {
+        setError(bootstrapJson.error || "No se pudo cargar el dashboard.");
         setLoading(false);
         return;
       }
 
-      if (!json.access?.active_membership) {
+      if (!bootstrapJson.access?.active_membership) {
         router.replace("/select-platform");
         return;
       }
 
-      setBootstrap(json);
+      if (bootstrapJson.access.active_membership.role === "super_admin") {
+        router.replace("/super-admin");
+        return;
+      }
+
+      setBootstrap(bootstrapJson);
+      if (inventoryRes.ok && inventoryJson.summary) {
+        setInventorySummary(inventoryJson.summary);
+      }
       setLoading(false);
     })();
   }, [router]);
@@ -65,6 +102,11 @@ export default function DashboardPage() {
     );
   }
 
+  const currentRole = bootstrap?.access?.active_membership?.role || "platform_user";
+  const canManageProjects = currentRole === "platform_admin";
+  const roleLabel =
+    currentRole === "platform_admin" ? "Admin de plataforma" : currentRole === "platform_user" ? "Usuario" : currentRole;
+
   return (
     <main className="grid gap-4">
       <section className="card-surface rounded-[28px] p-6 sm:p-8">
@@ -73,13 +115,17 @@ export default function DashboardPage() {
           {bootstrap?.access?.active_membership?.platform_name || "Plataforma"}
         </h1>
         <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
-          {bootstrap?.profile?.full_name || bootstrap?.profile?.email || "Usuario"} ·{" "}
-          {bootstrap?.access?.active_membership?.role || "sin rol"}
+          {bootstrap?.profile?.full_name || bootstrap?.profile?.email || "Usuario"} · {roleLabel}
+        </p>
+        <p className="mt-2 text-sm leading-7 text-[var(--muted)]">
+          {bootstrap?.access?.active_project?.name
+            ? `Proyecto activo: ${bootstrap.access.active_project.name}`
+            : "Todavía no has seleccionado un proyecto activo."}
         </p>
         {error ? <p className="mt-4 text-sm text-[var(--danger)]">{error}</p> : null}
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-4">
         <article className="card-surface rounded-[24px] p-5">
           <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Plataforma</div>
           <div className="mt-3 text-lg font-semibold">
@@ -96,6 +142,83 @@ export default function DashboardPage() {
           <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Usuario</div>
           <div className="mt-3 text-lg font-semibold">
             {bootstrap?.profile?.full_name || bootstrap?.profile?.email || "Sin usuario"}
+          </div>
+        </article>
+        <article className="card-surface rounded-[24px] p-5">
+          <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Proyecto</div>
+          <div className="mt-3 text-lg font-semibold">
+            {bootstrap?.access?.active_project?.name || "Sin proyecto activo"}
+          </div>
+        </article>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+        <article className="card-surface rounded-[28px] p-6">
+          <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Opciones disponibles</div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {canManageProjects ? (
+              <Link
+                href="/projects"
+                className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4"
+              >
+                <div className="font-medium">Proyectos</div>
+                <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                  Crear proyectos y asignar usuarios según acceso.
+                </div>
+              </Link>
+            ) : null}
+            <Link
+              href="/inventory"
+              className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4"
+            >
+              <div className="font-medium">Inventario</div>
+              <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                Revisar stock y registrar movimientos del proyecto asignado.
+              </div>
+            </Link>
+            <Link
+              href="/profile"
+              className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4"
+            >
+              <div className="font-medium">Perfil</div>
+              <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                Actualizar tus datos básicos de acceso.
+              </div>
+            </Link>
+          </div>
+        </article>
+
+        <article className="card-surface rounded-[28px] p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.2em] text-[var(--muted)]">Inventario</div>
+              <div className="mt-2 text-2xl font-semibold">Pulso operativo</div>
+            </div>
+            <Link
+              href="/inventory"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-white px-5 text-sm font-medium"
+            >
+              Abrir inventario
+            </Link>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4">
+              <div className="text-sm text-[var(--muted)]">Productos activos</div>
+              <div className="mt-2 text-3xl font-semibold">{inventorySummary.total_items}</div>
+            </div>
+            <div className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4">
+              <div className="text-sm text-[var(--muted)]">Unidades en stock</div>
+              <div className="mt-2 text-3xl font-semibold">{inventorySummary.total_units}</div>
+            </div>
+            <div className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4">
+              <div className="text-sm text-[var(--muted)]">Bajo mínimo</div>
+              <div className="mt-2 text-3xl font-semibold">{inventorySummary.low_stock_items}</div>
+            </div>
+            <div className="rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-4">
+              <div className="text-sm text-[var(--muted)]">Sin stock</div>
+              <div className="mt-2 text-3xl font-semibold">{inventorySummary.out_of_stock_items}</div>
+            </div>
           </div>
         </article>
       </section>

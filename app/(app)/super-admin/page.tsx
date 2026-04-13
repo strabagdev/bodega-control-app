@@ -188,7 +188,6 @@ export default function SuperAdminPage() {
     setMessage("Acceso removido.");
     await load();
   }
-
   if (loading) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center">
@@ -199,12 +198,13 @@ export default function SuperAdminPage() {
 
   return (
     <main className="grid gap-6">
-      <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+      <section className="grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
         <article className="card-surface rounded-[30px] p-6 sm:p-8">
           <div className="text-[11px] uppercase tracking-[0.24em] text-[var(--muted)]">Super admin</div>
-          <h1 className="mt-3 font-mono text-4xl leading-none tracking-[-0.06em]">Gestiona accesos y operación.</h1>
+          <h1 className="mt-3 font-mono text-4xl leading-none tracking-[-0.06em]">Opciones globales de la plataforma.</h1>
           <p className="mt-4 text-sm leading-7 text-[var(--muted)]">
-            El usuario autenticado sigue siendo global, pero aquí defines quién entra a esta plataforma y con qué rol.
+            Aquí solo se resuelven temas globales: acceso a la plataforma, roles base y control administrativo.
+            Los proyectos y el inventario no se administran desde esta vista.
           </p>
           {activeMembership ? (
             <div className="mt-5 rounded-[20px] border border-[var(--border)] bg-white/82 px-4 py-3 text-sm">
@@ -216,15 +216,20 @@ export default function SuperAdminPage() {
         </article>
 
         <article className="card-surface rounded-[30px] p-6 sm:p-8">
-          <div className="text-[11px] uppercase tracking-[0.24em] text-[var(--muted)]">Atajos</div>
+          <div className="text-[11px] uppercase tracking-[0.24em] text-[var(--muted)]">Qué puedes hacer aquí</div>
           <div className="mt-4 grid gap-3">
-            <button
-              type="button"
-              onClick={() => router.replace("/dashboard")}
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-white/80 px-5 text-sm font-medium"
-            >
-              Volver al dashboard
-            </button>
+            <div className="rounded-[18px] border border-[var(--border)] bg-white/82 px-4 py-3">
+              <div className="font-medium">Invitar usuarios a la plataforma</div>
+              <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                Dar acceso inicial y elegir si serán usuario, admin de plataforma o super admin.
+              </div>
+            </div>
+            <div className="rounded-[18px] border border-[var(--border)] bg-white/82 px-4 py-3">
+              <div className="font-medium">Editar roles globales</div>
+              <div className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                Ajustar permisos base o remover acceso completo a la plataforma.
+              </div>
+            </div>
           </div>
         </article>
       </section>

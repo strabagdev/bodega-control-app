@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Base SaaS Next + Supabase",
-  description: "Plantilla reusable con Next.js, Vercel y Supabase Auth.",
+  description: "Plantilla reusable con Next.js, Railway y Supabase Auth.",
 };
 
 export default function RootLayout({
